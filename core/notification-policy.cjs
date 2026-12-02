@@ -1,7 +1,7 @@
 const { appError } = require('./errors.cjs');
 const { validateTaskNotificationEvent } = require('./task-event.cjs');
 
-const TERMINAL = new Set(['completed', 'failed', 'waiting_user']);
+const TERMINAL = new Set(['completed', 'failed', 'waiting_user', 'cancelled', 'interrupted']);
 
 function minutes(time) {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time || '');
@@ -23,7 +23,9 @@ function defaultNotificationPrefs() {
   return {
     onComplete: false,
     onFailed: false,
+    onInterrupted: false,
     onWaitingUser: false,
+    onUsageAnomaly: false,
     desktop: false,
     sound: false,
     volume: 0.4,
@@ -45,7 +47,9 @@ function validateNotificationPrefs(value = {}) {
   return {
     onComplete: value.onComplete === true,
     onFailed: value.onFailed === true,
+    onInterrupted: value.onInterrupted === true,
     onWaitingUser: value.onWaitingUser === true,
+    onUsageAnomaly: value.onUsageAnomaly === true,
     desktop: value.desktop === true,
     sound: value.sound === true,
     volume: Math.round(volume * 100) / 100,
@@ -64,6 +68,8 @@ class NotificationPolicy {
     this.maxSeen = options.maxSeen ?? 1000;
     this.lastAt = Number.NEGATIVE_INFINITY;
     this.cooldownMs = options.cooldownMs ?? 3000;
+    this.anomalyLastAt = new Map();
+    this.anomalyCooldownMs = options.anomalyCooldownMs ?? 30 * 60 * 1000;
     this.now = options.now || (() => Date.now());
   }
 
@@ -122,8 +128,10 @@ class NotificationPolicy {
     const enabled = event.type === 'completed'
       ? preferences.onComplete
       : event.type === 'failed'
-      ? preferences.onFailed
-      : preferences.onWaitingUser;
+        ? (preferences.onFailed || preferences.onInterrupted)
+        : (event.type === 'cancelled' || event.type === 'interrupted')
+          ? (preferences.onInterrupted || preferences.onFailed)
+          : preferences.onWaitingUser;
 
     if (!enabled) return { play: false, notify: false, reason: 'disabled' };
 
@@ -143,8 +151,8 @@ class NotificationPolicy {
       return { play: false, notify: false, reason: 'quiet', backlog: false };
     }
 
-    // 冷却时间判定 (避免密集轰炸，但真实失败不应无声丢失)
-    if (instant - this.lastAt < this.cooldownMs && event.type !== 'failed') {
+    // 冷却时间判定 (避免密集轰炸，但真实失败/中断不应无声丢失)
+    if (instant - this.lastAt < this.cooldownMs && event.type !== 'failed' && event.type !== 'interrupted' && event.type !== 'cancelled') {
       return { play: false, notify: false, reason: 'cooldown' };
     }
 
@@ -160,14 +168,85 @@ class NotificationPolicy {
       return { play: false, notify: false, reason: isForeground ? 'foreground-suppressed' : 'disabled' };
     }
 
+    const mappedSound = preferences.soundChoice === 'default'
+      ? ((event.type === 'cancelled' || event.type === 'interrupted') ? 'failed' : event.type)
+      : preferences.soundChoice;
+
+    const title = event.type === 'failed'
+      ? '任务失败'
+      : (event.type === 'cancelled' || event.type === 'interrupted')
+        ? '任务已中断'
+        : event.type === 'waiting_user'
+          ? '需要你操作'
+          : '任务已完成';
+
+    const body = event.type === 'waiting_user'
+      ? `任务 [${event.taskId.slice(0, 8)}] 正在等待你的确认或输入。`
+      : (event.type === 'cancelled' || event.type === 'interrupted')
+        ? `任务 [${event.taskId.slice(0, 8)}] 已中断或被取消。`
+        : event.type === 'failed'
+          ? `任务 [${event.taskId.slice(0, 8)}] 执行失败。`
+          : `任务 [${event.taskId.slice(0, 8)}] 已完成。`;
+
     return {
       play: shouldPlay,
       notify: shouldNotify,
       reason: 'accepted',
       volume: preferences.volume,
-      soundChoice: preferences.soundChoice,
-      title: event.type === 'failed' ? '任务失败' : event.type === 'waiting_user' ? '需要你处理' : '任务已完成',
-      body: `任务 [${event.taskId.slice(0, 8)}] 状态已更新。`
+      soundChoice: mappedSound,
+      title,
+      body
+    };
+  }
+
+  considerAnomaly(anomalyEvent, prefs, local, context = {}) {
+    const preferences = validateNotificationPrefs(prefs);
+    if (!anomalyEvent || typeof anomalyEvent !== 'object') return { play: false, notify: false, reason: 'empty-event' };
+    if (anomalyEvent.provenance === 'fixture' || anomalyEvent.simulated === true || anomalyEvent.shouldNotifySystem === false) {
+      return { play: false, notify: false, reason: 'simulated' };
+    }
+    if (!preferences.onUsageAnomaly) {
+      return { play: false, notify: false, reason: 'disabled' };
+    }
+    const instant = this.now();
+    if (preferences.pausedUntil && instant < preferences.pausedUntil) {
+      return { play: false, notify: false, reason: 'manually-paused' };
+    }
+    const dedupeKey = `anomaly|${anomalyEvent.dedupeKey || anomalyEvent.id || anomalyEvent.ruleType}`;
+    if (this.seen.has(dedupeKey)) {
+      return { play: false, notify: false, reason: 'duplicate' };
+    }
+    if (isQuiet(local, preferences)) {
+      this._recordSeen(dedupeKey, instant);
+      return { play: false, notify: false, reason: 'quiet', backlog: false };
+    }
+    const ruleType = anomalyEvent.ruleType || 'usage_anomaly';
+    const lastRuleAt = this.anomalyLastAt.get(ruleType);
+    if (lastRuleAt != null && instant - lastRuleAt < this.anomalyCooldownMs) {
+      return { play: false, notify: false, reason: 'cooldown' };
+    }
+    this._recordSeen(dedupeKey, instant);
+    this.anomalyLastAt.set(ruleType, instant);
+
+    const isForeground = preferences.suppressInForeground && (context.isForeground === true || context.windowFocused === true);
+    const shouldNotify = isForeground ? false : preferences.desktop === true;
+    const shouldPlay = preferences.sound === true;
+    if (!shouldPlay && !shouldNotify) {
+      return { play: false, notify: false, reason: isForeground ? 'foreground-suppressed' : 'disabled' };
+    }
+    const titleMap = {
+      spike_rate: '异常高消耗提醒',
+      sustained_high: '持续高消耗提醒',
+      cache_drop: '缓存命中率骤降提醒'
+    };
+    return {
+      play: shouldPlay,
+      notify: shouldNotify,
+      reason: 'accepted',
+      volume: preferences.volume,
+      soundChoice: preferences.soundChoice === 'default' ? 'preview' : preferences.soundChoice,
+      title: titleMap[ruleType] || '异常消耗提醒',
+      body: `${anomalyEvent.observedLabel || ''} · ${anomalyEvent.reason || '检测到用量异常'}`
     };
   }
 }

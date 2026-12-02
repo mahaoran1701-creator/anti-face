@@ -1,0 +1,14 @@
+{
+  "checkedAt": "2026-11-16",
+  "currency": "USD",
+  "unit": "per-million-tokens",
+  "presets": [
+    { "id": "gemini-4-argon", "name": "Gemini 4 Argon · Standard", "input": 2, "cached": 0.1, "output": 10, "validThrough": "2026-11-30", "source": "https://aistudio.google.com/docs/pricing#gemini-4-argon", "note": "2026-11-30 前价格；之后输入 4 / 缓存读取 0.2 / 输出 20。仅隐式缓存。" },
+    { "id": "gemini-4-carbon", "name": "Gemini 4 Carbon · Standard", "input": 2, "cached": 0.1, "output": 10, "validThrough": "2026-11-30", "source": "https://aistudio.google.com/docs/pricing#gemini-4-carbon", "note": "2026-11-30 前价格；之后输入 4 / 缓存读取 0.2 / 输出 20。仅隐式缓存。" },
+    { "id": "claude-sonnet-5-5", "name": "Claude Sonnet 5.5 · Standard", "input": 2, "cached": 0.1, "output": 10, "source": "https://platform.claude.com/docs/en/about-claude/pricing", "note": "标准 API 价格；不含缓存写入、区域附加费与工具费用。" },
+    { "id": "claude-opus-5-5", "name": "Claude Opus 5.5 · Standard", "input": 4, "cached": 0.2, "output": 20, "source": "https://platform.claude.com/docs/en/about-claude/pricing", "note": "标准 API 价格；不含缓存写入、区域附加费与工具费用。" },
+    { "id": "claude-fable-5-2", "name": "Claude Fable 5.2 · Standard", "input": 8, "cached": 0.2, "output": 40, "source": "https://platform.claude.com/docs/en/about-claude/pricing", "note": "标准 API 价格；不含缓存写入、区域附加费与工具费用。" },
+    { "id": "claude-sonnet-4-6", "name": "Claude Sonnet 4.6 · Standard", "input": 3, "cached": 0.3, "output": 15, "source": "https://platform.claude.com/docs/en/about-claude/pricing", "note": "标准全球 API 价格；不含缓存写入、区域附加费与工具费用。" },
+    { "id": "claude-opus-4-6", "name": "Claude Opus 4.6 · Standard", "input": 5, "cached": 0.5, "output": 25, "source": "https://platform.claude.com/docs/en/about-claude/pricing", "note": "标准全球 API 价格；不含缓存写入、区域附加费与工具费用。" }
+  ]
+}

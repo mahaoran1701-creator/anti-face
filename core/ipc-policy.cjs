@@ -2,7 +2,9 @@ const MAIN_CHANNELS = new Set([
   'host:inspect', 'wallpaper:choose', 'settings:load', 'settings:save', 'settings:import', 'settings:export',
   'theme:inspect', 'theme:status', 'theme:apply', 'theme:restore', 'theme:restoreAll', 'theme:targets', 'theme:setAutoRestore',
   'telemetry:state', 'telemetry:setMode', 'telemetry:setTarget',
+  // F4 历史与统计分析看板
   'history:getSettings', 'history:setSettings', 'history:query', 'history:export', 'history:cleanup',
+  'usage:dashboard', 'usage:heatmap', 'usage:anomalies', 'usage:modelComparison',
   'app:version', 'studio:state', 'editor:session',
   'preview:begin', 'preview:update', 'preview:commit', 'preview:cancel', 'preview:compare', 'preview:flush',
   'library:list', 'library:get', 'library:save', 'library:update', 'library:rename', 'library:copy', 'library:favorite', 'library:reorder', 'library:delete',

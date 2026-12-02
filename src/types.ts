@@ -1,3 +1,11 @@
+import type {
+  ContextCapacitySnapshot,
+  ModelComparisonResult,
+  UsageAnomaly,
+  UsageDashboardResult,
+  UsageHeatmapResult
+} from '../core/usage-analytics.cjs';
+
 export interface Theme {
   id: string;
   name: string;
@@ -97,6 +105,7 @@ export interface TaskState {
 }
 
 export interface TelemetryMetrics {
+  usageScope?: 'conversation' | 'request' | null;
   latencyMs: number | null;
   rollingSpeed: number | null;
   rollingSpeedStatus: 'valid' | 'warming_up' | 'stale' | 'unavailable';
@@ -119,6 +128,7 @@ export interface TelemetryMetrics {
   isStale: boolean;
   lastUpdated: string | null;
   unavailableReason?: string | null;
+  contextCapacity?: ContextCapacitySnapshot | null;
 }
 
 export interface TelemetryCapabilities {
@@ -141,11 +151,14 @@ export interface HistoryRecord {
   id: string;
   requestId: string | null;
   taskId: string | null;
+  conversationId?: string | null;
   occurredAt: string | null;
   observedAt?: string | null;
   model: string;
   project: string;
+  taskCategory?: string | null;
   status: string;
+  terminalEvidence?: string | null;
   durationSeconds: number | null;
   latencyMs: number | null;
   averageSpeedToks: number | null;
@@ -265,6 +278,12 @@ export interface AntiFaceAPI {
   }): Promise<HistoryQueryResult>;
   exportHistory(options: { format: 'csv' | 'json'; filter?: any }): Promise<string | null>;
   cleanupHistory(scope: 'all' | 'older_than_retention' | { startDate: string; endDate: string }): Promise<{ deletedCount: number; remainingCount: number }>;
+
+  // 用量看板、热力图、异常提醒与模型表现对比
+  getUsageDashboard(options?: Record<string, any>): Promise<UsageDashboardResult & { historyEnabled: boolean; telemetryMode: string; corruptCount?: number }>;
+  getUsageHeatmap(options?: Record<string, any>): Promise<UsageHeatmapResult & { historyEnabled: boolean; telemetryMode: string; corruptCount?: number }>;
+  getUsageAnomalies(): Promise<{ anomalies: UsageAnomaly[]; historyEnabled: boolean; telemetryMode: string; notificationStatus?: any }>;
+  getModelComparison(options?: Record<string, any>): Promise<ModelComparisonResult & { sampleSource: string; historyEnabled: boolean; telemetryMode: string }>;
   version(): Promise<string>;
   studioState(): Promise<any>;
   updateEditorSession(value: any): Promise<any>;

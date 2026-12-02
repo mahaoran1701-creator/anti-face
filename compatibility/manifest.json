@@ -11,6 +11,14 @@
         {
           "version": "2.19.1.0",
           "fingerprint": "341234faf45bd1776fd5418a3c288dedc5487ebfcf153f53d75de17cfe15c1de"
+        },
+        {
+          "version": "2.23.0.0",
+          "fingerprint": "4e99093662d797ecba823e92823d352413e3bf2ca721257df4a255c045df1598"
+        },
+        {
+          "version": "2.32.1.0",
+          "fingerprint": "5b493943e67e500638555315594d5b1acbc7a02e6dac3c786651921c1ee8519f"
         }
       ]
     }

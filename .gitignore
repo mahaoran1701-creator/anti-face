@@ -8,3 +8,4 @@ artifacts/
 .backups/
 *.tmp
 GITHUB_UPLOAD.md
+RELEASE_NOTES_*.md

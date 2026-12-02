@@ -1,5 +1,7 @@
-import React from 'react';
-import { Activity, AlertCircle, Clock, Cpu, Gauge, Info, Layers, RefreshCw, Zap } from 'lucide-react';
+import React, { useState } from 'react';
+import { Activity, AlertCircle, AlertTriangle, Calculator, Clock, Cpu, Gauge, Info, Layers, RefreshCw, Zap } from 'lucide-react';
+import modelLimitsCatalog from '../../shared/model-context-limits.json';
+import { computeContextCapacity } from '../../core/usage-analytics.cjs';
 import type { TargetWindow, TelemetryState } from '../types';
 
 const PHASE_LABELS: Record<string, { label: string; color: string; desc: string }> = {
@@ -21,7 +23,9 @@ export function RealtimePanel({
   selectedTargetId,
   onSelectTarget,
   onRefresh,
-  onToggleMode
+  onToggleMode,
+  onOpenUsage,
+  onOpenAnalytics
 }: {
   telemetry: TelemetryState | null;
   targets: TargetWindow[];
@@ -29,7 +33,16 @@ export function RealtimePanel({
   onSelectTarget: (targetId: string) => void;
   onRefresh: () => void;
   onToggleMode: (mode: 'host' | 'fixture') => void;
+  onOpenUsage?: () => void;
+  onOpenAnalytics?: () => void;
 }) {
+  const [contextMode, setContextMode] = useState<'live' | 'manual'>('live');
+  const [manualModel, setManualModel] = useState<string>('Gemini 4 Argon');
+  const [manualCustomLimit, setManualCustomLimit] = useState<string>('');
+  const [manualReqInput, setManualReqInput] = useState<string>('');
+  const [manualReqCached, setManualReqCached] = useState<string>('');
+  const [manualReqOutput, setManualReqOutput] = useState<string>('');
+
   if (!window.antiFace) {
     return (
       <div className="empty-state" style={{ padding: '40px', textAlign: 'center' }}>
@@ -52,10 +65,52 @@ export function RealtimePanel({
   const phaseInfo = PHASE_LABELS[taskState.phase] || PHASE_LABELS.unknown;
   const isFixture = capabilities.provenance === 'fixture';
 
-  const formatTokens = (val: number | null) => {
+  const formatTokens = (val: number | null | undefined) => {
     if (val == null) return '—';
     return Number(val).toLocaleString();
   };
+
+  const liveContext = metrics.contextCapacity || computeContextCapacity({
+    model: metrics.model,
+    sessionTotalTokens: metrics.totalTokens,
+    sessionOutputTokens: metrics.outputTokens,
+    sessionCachedTokens: metrics.cachedInputTokens,
+    measurementKind: 'unavailable',
+    unavailableReason: metrics.unavailableReason || '宿主未提供当前请求上下文'
+  });
+
+  const parseOptionalInt = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+  };
+  const manualContext = computeContextCapacity({
+    model: manualModel === '__custom__' ? '自定义上限' : manualModel,
+    hostLimit: manualModel === '__custom__' ? parseOptionalInt(manualCustomLimit) : null,
+    requestInputTokens: parseOptionalInt(manualReqInput),
+    requestCachedTokens: parseOptionalInt(manualReqCached),
+    requestOutputTokens: parseOptionalInt(manualReqOutput),
+    sessionTotalTokens: metrics.totalTokens,
+    sessionOutputTokens: metrics.outputTokens,
+    sessionCachedTokens: metrics.cachedInputTokens,
+    measurementKind: 'estimated',
+    source: '手动试算（非实时监控）',
+    updatedAt: null,
+    unavailableReason: '请填写当前请求非缓存输入 Token 进行试算。'
+  });
+
+  const ctx = contextMode === 'manual' ? manualContext : liveContext;
+  const ctxLimit = ctx.limitInfo.limit;
+  const ctxPercent = ctx.usedPercent;
+  const barColor = ctx.warningLevel === 'critical' ? '#e06c75' : ctx.warningLevel === 'elevated' ? '#e5c07b' : 'var(--accent)';
+  const ctxBadgeLabel = contextMode === 'manual'
+    ? '手动试算 · 非实时监控'
+    : ctx.measurementKind === 'fixture'
+      ? '模拟数据 · 非真实监控'
+      : ctx.measurementKind === 'measured'
+        ? '实测 · 单步请求上下文'
+        : '不可用';
 
   return (
     <div className="realtime-dashboard" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -223,7 +278,7 @@ export function RealtimePanel({
             {metrics.averageSpeedToks != null ? `${metrics.averageSpeedToks} tok/s` : '—'}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '4px' }}>
-            有效输出区间总新增 / 秒数
+            {metrics.usageScope === 'conversation' ? '会话输出 / 会话记录时长（含工具与等待）' : '有效输出区间总新增 / 秒数'}
           </div>
         </div>
 
@@ -256,6 +311,141 @@ export function RealtimePanel({
           </div>
           <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '4px' }}>
             缓存输入 / (输入 + 缓存)
+          </div>
+        </div>
+      </div>
+
+      {/* 上下文容量监控 (Feature 3) */}
+      <div className="context-monitor-card" style={{ background: 'rgba(255, 255, 255, 0.025)', border: '1px solid var(--line)', borderRadius: '12px', padding: '20px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <Cpu size={16} color="var(--accent)" />
+            <h3 style={{ fontSize: '14px', margin: 0 }}>上下文容量监控</h3>
+            <span style={{
+              fontSize: '11px',
+              padding: '2px 8px',
+              borderRadius: '12px',
+              border: '1px solid var(--line)',
+              color: contextMode === 'manual' || ctx.measurementKind === 'fixture' ? '#e5c07b' : ctx.measurementKind === 'measured' ? '#98c379' : 'var(--muted)'
+            }}>
+              {ctxBadgeLabel}
+            </span>
+          </div>
+          <div className="usage-segments" aria-label="上下文监控模式">
+            <button type="button" aria-pressed={contextMode === 'live'} onClick={() => setContextMode('live')}>实时监控</button>
+            <button type="button" aria-pressed={contextMode === 'manual'} onClick={() => setContextMode('manual')}>
+              <Calculator size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />手动试算
+            </button>
+          </div>
+        </div>
+
+        {contextMode === 'manual' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', marginBottom: '14px', padding: '12px', border: '1px dashed rgba(197, 219, 168, 0.25)', borderRadius: '8px' }}>
+            <label className="usage-field">
+              <span>试算模型（官方上限）</span>
+              <select aria-label="试算模型" value={manualModel} onChange={e => setManualModel(e.target.value)}>
+                {modelLimitsCatalog.models.map(m => (
+                  <option key={m.id} value={m.aliases[0]}>{m.aliases[0]} ({m.contextLimit.toLocaleString()})</option>
+                ))}
+                <option value="__custom__">自定义上下文上限</option>
+              </select>
+            </label>
+            {manualModel === '__custom__' && (
+              <label className="usage-field">
+                <span>自定义上下文上限</span>
+                <input type="number" min="1" step="1" placeholder="如 200000" value={manualCustomLimit} onChange={e => setManualCustomLimit(e.target.value)} />
+              </label>
+            )}
+            <label className="usage-field">
+              <span>当前请求非缓存输入</span>
+              <input type="number" min="0" step="1" placeholder="Token 数" value={manualReqInput} onChange={e => setManualReqInput(e.target.value)} />
+            </label>
+            <label className="usage-field">
+              <span>当前请求缓存读取</span>
+              <input type="number" min="0" step="1" placeholder="默认 0" value={manualReqCached} onChange={e => setManualReqCached(e.target.value)} />
+            </label>
+            <label className="usage-field">
+              <span>当前步输出（对照项）</span>
+              <input type="number" min="0" step="1" placeholder="可选" value={manualReqOutput} onChange={e => setManualReqOutput(e.target.value)} />
+            </label>
+          </div>
+        )}
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '14px' }}>
+          <div>
+            <div style={{ fontSize: '11px', color: 'var(--muted)' }}>当前模型与上下文上限</div>
+            <div style={{ fontSize: '15px', fontWeight: 600, marginTop: '4px' }}>
+              {ctx.model || '未识别模型'} · {ctxLimit != null ? `${ctxLimit.toLocaleString()} tok` : '上限未知'}
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
+              {ctx.limitInfo.sourceLabel}
+              {ctx.limitInfo.checkedAt && ` · 核对 ${ctx.limitInfo.checkedAt}`}
+              {ctx.limitInfo.referenceUrl && (
+                <> · <a href={ctx.limitInfo.referenceUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>官方资料</a></>
+              )}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: '11px', color: 'var(--muted)' }}>当前请求上下文占用</div>
+            <div style={{ fontSize: '20px', fontWeight: 600, color: barColor, marginTop: '2px' }}>
+              {ctx.currentRequest.contextTokens != null ? `${ctx.currentRequest.contextTokens.toLocaleString()} tok` : '不可用'}
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
+              {ctx.source ? `来源：${ctx.source}` : '仅计算单步输入 + 缓存读取'}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: '11px', color: 'var(--muted)' }}>已用比例 / 剩余容量</div>
+            <div style={{ fontSize: '16px', fontWeight: 600, marginTop: '4px' }}>
+              {ctxPercent != null ? `${ctxPercent}%` : '—'} · 剩余 {ctx.remainingTokens != null ? `${ctx.remainingTokens.toLocaleString()} tok` : '—'}
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>
+              {ctx.updatedAt ? `更新于 ${new Date(ctx.updatedAt).toLocaleTimeString()}` : '暂无单步更新时间戳'}
+            </div>
+          </div>
+        </div>
+
+        {ctxPercent != null && (
+          <div style={{ marginBottom: '12px' }}>
+            <div style={{ height: '8px', borderRadius: '999px', background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }} role="progressbar" aria-label="上下文容量占用比例" aria-valuenow={Math.min(100, ctxPercent)} aria-valuemin={0} aria-valuemax={100}>
+              <div style={{ width: `${Math.min(100, ctxPercent)}%`, height: '100%', background: barColor, transition: 'width .2s ease' }} />
+            </div>
+          </div>
+        )}
+
+        {ctx.warningMessage && (
+          <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: barColor, marginBottom: '12px' }}>
+            <AlertTriangle size={14} /> {ctx.warningMessage}
+          </div>
+        )}
+
+        {ctx.currentRequest.contextTokens == null && ctx.unavailableReason && (
+          <p role="status" style={{ fontSize: '12px', color: '#e5c07b', margin: '0 0 12px' }}>
+            当前请求上下文不可用：{ctx.unavailableReason}
+          </p>
+        )}
+
+        {/* 严格区分四类 Token 概念 */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '10px', paddingTop: '12px', borderTop: '1px solid var(--line)', fontSize: '12px' }}>
+          <div>
+            <span style={{ color: 'var(--muted)', fontSize: '11px' }}>① 当前请求上下文</span>
+            <div style={{ fontWeight: 600, marginTop: '3px' }}>{formatTokens(ctx.currentRequest.contextTokens)}</div>
+            <small style={{ color: 'var(--muted)', fontSize: '10px' }}>非缓存 {formatTokens(ctx.currentRequest.inputTokens)} + 缓存 {formatTokens(ctx.currentRequest.cachedTokens)}</small>
+          </div>
+          <div>
+            <span style={{ color: 'var(--muted)', fontSize: '11px' }}>② 整个会话累计 Token</span>
+            <div style={{ fontWeight: 600, marginTop: '3px' }}>{formatTokens(ctx.sessionTotals.totalTokens)}</div>
+            <small style={{ color: 'var(--muted)', fontSize: '10px' }}>跨轮累加值，禁止直接作上下文</small>
+          </div>
+          <div>
+            <span style={{ color: 'var(--muted)', fontSize: '11px' }}>③ 输出 Token（不计入输入上下文）</span>
+            <div style={{ fontWeight: 600, marginTop: '3px' }}>本步 {formatTokens(ctx.currentRequest.outputTokens)}</div>
+            <small style={{ color: 'var(--muted)', fontSize: '10px' }}>会话累计输出 {formatTokens(ctx.sessionTotals.outputTokens)}</small>
+          </div>
+          <div>
+            <span style={{ color: 'var(--muted)', fontSize: '11px' }}>④ 缓存 Token</span>
+            <div style={{ fontWeight: 600, marginTop: '3px' }}>本步 {formatTokens(ctx.currentRequest.cachedTokens)}</div>
+            <small style={{ color: 'var(--muted)', fontSize: '10px' }}>会话累计缓存 {formatTokens(ctx.sessionTotals.cachedTokens)}</small>
           </div>
         </div>
       </div>
@@ -302,6 +492,10 @@ export function RealtimePanel({
             </div>
           </div>
         </div>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+        {onOpenUsage && <button className="secondary-button" onClick={onOpenUsage}>查看 Token 结构、速率趋势与 API 费用估算 →</button>}
+        {onOpenAnalytics && <button className="secondary-button" onClick={onOpenAnalytics}>进入统计分析看板（日/周/月 · 热力图 · 模型对比） →</button>}
       </div>
     </div>
   );

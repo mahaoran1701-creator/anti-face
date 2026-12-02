@@ -62,8 +62,8 @@ function walk(dir, suffix) {
     }
   }
   const manifest = JSON.parse(readAsar('assets/catalog/manifest.json').toString('utf8'));
-  assert.equal(manifest.items.length, 20);
-  for (let index = 1; index <= 20; index += 1) {
+  assert.equal(manifest.items.length, 40);
+  for (let index = 1; index <= 40; index += 1) {
     const name = String(index).padStart(2, '0');
     assert.ok(readAsar(`assets/catalog/wallpapers/${name}.png`).length > 32);
     assert.ok(readAsar(`assets/catalog/previews/${name}.png`).length > 32);

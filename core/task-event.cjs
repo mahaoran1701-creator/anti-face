@@ -1,7 +1,7 @@
 const { appError } = require('./errors.cjs');
 const { randomUUID } = require('node:crypto');
 
-const EVENT_TYPES = ['completed', 'failed', 'waiting_user', 'cancelled'];
+const EVENT_TYPES = ['completed', 'failed', 'waiting_user', 'cancelled', 'interrupted'];
 const EVENT_SCOPES = ['task', 'step'];
 const EVENT_PROVENANCES = ['real', 'fixture', 'preview'];
 const CONFIDENCE_LEVELS = ['verified', 'unknown'];

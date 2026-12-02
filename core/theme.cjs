@@ -97,7 +97,7 @@ function buildCSS(value) {
 :root:root { ${vars}\n${Object.entries(vscode).map(([k,v]) => `--vscode-${k}:${v} !important;`).join('\n')} color-scheme:${t.mode} !important; }
 html body { background: ${a.wallpaper ? `url("${a.wallpaper}") center / cover fixed` : t.gradient} !important; color:${t.foreground} !important; }
 #root { background:transparent !important; }
-.h-screen.w-screen.bg-background { background:${a.wallpaper || t.glass ? 'transparent' : t.background} !important; }
+.h-screen.w-screen.bg-background, .agy-shell.bg-background { background:${a.wallpaper || t.glass ? 'transparent' : t.background} !important; }
 .bg-sidebar, .bg-card { backdrop-filter:blur(${a.blur}px) !important; }
 .bg-card, [data-testid="new-conversation-button"] { border-radius:${a.radius}px !important; }
 `;

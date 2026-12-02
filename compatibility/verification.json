@@ -1,9 +1,27 @@
 {
-  "verifiedAt": "2026-10-04T05:37:04.064Z",
+  "verifiedAt": "2026-11-17T08:04:46.676Z",
+  "validationStatus": "legacy-and-document-workflows-verified",
   "platform": "win32",
-  "version": "2.19.1.0",
-  "fingerprint": "341234faf45bd1776fd5418a3c288dedc5487ebfcf153f53d75de17cfe15c1de",
+  "version": "2.32.1.0",
+  "fingerprint": "5b493943e67e500638555315594d5b1acbc7a02e6dac3c786651921c1ee8519f",
   "themesTested": [
+    "graphite",
+    "pearl",
+    "aurora",
+    "midnight",
+    "matcha",
+    "rose",
+    "nord",
+    "latte",
+    "violet",
+    "ocean",
+    "sunset",
+    "ink",
+    "sakura",
+    "forest",
+    "silver"
+  ],
+  "documentsTested": [
     "graphite",
     "pearl",
     "aurora",
@@ -26,12 +44,17 @@
     "one owned style only",
     "wallpaper visible through shell",
     "blur and radius computed styles",
+    "15 document themes passed computed-style verification",
+    "document wallpaper decode, pointer safety and blur verified",
     "heartbeat",
-    "original variables and style count restored"
+    "original variables and style count restored",
+    "original host transition rules restored",
+    "Minimized host window automatically restored before verified document apply"
   ],
   "limitations": [
     "Current main window only",
-    "No persistence across host reload",
-    "Visual fidelity outside main page not exhaustively verified"
-  ]
+    "Visual fidelity outside main page not exhaustively verified",
+    "Host transitions on themed surfaces are disabled while the temporary theme is active"
+  ],
+  "minimizedWindowVerifiedAt": "2026-11-17T08:05:54.998Z"
 }

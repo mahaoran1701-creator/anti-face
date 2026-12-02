@@ -12,7 +12,7 @@ const REGION_MAP = Object.freeze({
     }),
     chat: Object.freeze({
       label: '聊天内容区',
-      required: Object.freeze(['.h-screen.w-screen.bg-background'])
+      required: Object.freeze(['.h-screen.w-screen.bg-background', '.agy-shell.bg-background'])
     }),
     composer: Object.freeze({
       label: '输入框',

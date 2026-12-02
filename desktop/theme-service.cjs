@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto');
-const { inspectHost, discoverEndpoint } = require('./host.cjs');
+const { inspectHost, discoverEndpoint, restoreHostWindow } = require('./host.cjs');
 const { CDP, getJSON } = require('./cdp.cjs');
 const { checkCompatibility } = require('../core/compatibility.cjs');
 const { buildCSS, validateSettings } = require('../core/theme.cjs');
@@ -22,6 +22,7 @@ class ThemeService {
   constructor(deps = {}) {
     this.inspectHost = deps.inspectHost || inspectHost;
     this.discoverEndpoint = deps.discoverEndpoint || discoverEndpoint;
+    this.restoreHostWindow = deps.restoreHostWindow || restoreHostWindow;
     this.getJSON = deps.getJSON || getJSON;
     this.connect = deps.connect || CDP.connect;
     this.manifest = deps.manifest || manifest;
@@ -340,6 +341,7 @@ class ThemeService {
       }
       const epoch = entry.generation;
       const host = await this.inspectHost();
+      if (entry.probe?.visibilityState === 'hidden') await this.restoreHostWindow(host, entry.identity?.title || '');
       if (!this._still(entry, epoch, entry.autoGeneration)) return this._publish(entry);
       const check = checkCompatibility(host, this.manifest, entry.session?.host || null);
       if (!check.allowed) {
@@ -434,6 +436,7 @@ class ThemeService {
     const staleStatus = () => ({ ...this._publish(entry), stale: true });
     if (!current()) return staleStatus();
     const host = await this.inspectHost();
+    if (entry.probe?.visibilityState === 'hidden') await this.restoreHostWindow(host, entry.identity?.title || '');
     if (!current()) return staleStatus();
     if (!this._still(entry, epoch, entry.autoGeneration)) return this._publish(entry);
     const check = checkCompatibility(host, this.manifest, entry.session?.host || null);
@@ -498,7 +501,7 @@ class ThemeService {
         }
         const verdict = compareObservation(token.plan, observation);
         entry.verification = verdict;
-        if (verdict.status === 'failed') {
+        if (!['verified', 'partial'].includes(verdict.status)) {
           const recovery = await this._rollbackVerified(entry, id, token);
           entry.verification = { ...verdict, recovery: recovery.status };
           entry.message = recovery.message;

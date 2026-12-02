@@ -56,17 +56,24 @@ class NotificationService {
     });
   }
 
-  capability(prefs, external) {
+  capability(prefs, external, runtimeCaps = null) {
+    const supportsComplete = runtimeCaps?.supportsTaskCompleted ?? this.sourceCapabilities.supportsTaskCompleted;
+    const supportsFailed = runtimeCaps?.supportsTaskFailed ?? this.sourceCapabilities.supportsTaskFailed;
+    const supportsWaiting = runtimeCaps?.supportsWaitingUser ?? this.sourceCapabilities.supportsWaitingUser;
+    const supportsInterrupted = runtimeCaps?.supportsTaskInterrupted ?? true;
     return {
-      code: this.sourceCapabilities.supportsTaskCompleted ? 'SOURCE_SUPPORTED' : 'SOURCE_UNSUPPORTED',
-      supportsComplete: this.sourceCapabilities.supportsTaskCompleted,
-      supportsFailed: this.sourceCapabilities.supportsTaskFailed,
-      supportsWaiting: this.sourceCapabilities.supportsWaitingUser,
-      complete: this.sourceCapabilities.supportsTaskCompleted
-        ? '已连接支持端到端完成的真实数据源。'
+      code: supportsComplete ? 'SOURCE_SUPPORTED' : 'SOURCE_UNSUPPORTED',
+      supportsComplete,
+      supportsFailed,
+      supportsInterrupted,
+      supportsWaiting,
+      complete: supportsComplete
+        ? '已检测到宿主运行态摘要库（conversation_summaries.db），仅在运行态从 RUNNING 完整归位 IDLE 且未被中断时判定任务完成（单步 DONE 不误报）。'
         : '当前日志来源不能把单个步骤结束当成任务完成，完成提醒不会自动触发（受来源能力限制）。',
-      failed: '日志明确标为 FAILED 或 ERROR 时触发失败提醒。',
-      waiting: this.sourceCapabilities.supportsWaitingUser ? '支持等待用户处理提醒。' : '当前来源没有可靠的“等待用户”信号。',
+      failed: '日志明确标为 FAILED / ERROR、任务被取消/中断或运行中意外断连时可触发中断/失败提醒。',
+      waiting: supportsWaiting
+        ? '可通过宿主运行态或页面交互确认按钮检测“需要用户操作”状态。'
+        : '当前来源没有可靠的“等待用户”信号。',
       external: external?.present ? '检测到已有完成提示音，Anti Face 的完成音保持关闭，避免重复。' : null,
       prefs
     };
@@ -74,12 +81,17 @@ class NotificationService {
 
   handle(event, prefs, context = {}) {
     if(this.suppressed() && !event?.isTestPreview) return {play:false,notify:false,reason:'safe-mode'};
+    const verifiedRunSummaryCompleted = event?.sourceId === 'antigravity-run-summary' &&
+      event?.confidence === 'verified' &&
+      event?.scope !== 'step' &&
+      event?.sourceCapabilities?.supportsTaskCompleted === true;
+    const supportsCompleted = this.sourceCapabilities.supportsTaskCompleted || verifiedRunSummaryCompleted;
     // 来源真实性检查：若来源不具备完成能力且为真实任务完成事件，拒绝触发
-    if (event && event.type === 'completed' && event.provenance === 'real' && !this.sourceCapabilities.supportsTaskCompleted) {
+    if (event && event.type === 'completed' && event.provenance === 'real' && !supportsCompleted) {
       return { play: false, notify: false, reason: 'source-unsupported-completed' };
     }
 
-    if(event?.type==='completed' && !event?.isTestPreview && !this.sourceCapabilities.supportsTaskCompleted) return {play:false,notify:false,reason:'source-unsupported-completed'};
+    if(event?.type==='completed' && !event?.isTestPreview && !supportsCompleted) return {play:false,notify:false,reason:'source-unsupported-completed'};
     const decision = this.policy.consider(event, prefs, this.local(), context);
     if (decision.play) {
       void this.player.play(decision.soundChoice === 'default' ? event.type : decision.soundChoice, decision.volume).catch(error => {
@@ -89,6 +101,24 @@ class NotificationService {
     if (decision.notify) {
       try {
         decision.notificationStatus=this.notifier.show(decision.title, decision.body) || {supported:null,requested:true,delivery:'unknown'};
+      } catch (err) {
+        decision.notifyError = err.message;
+      }
+    }
+    return decision;
+  }
+
+  handleAnomaly(anomalyEvent, prefs, context = {}) {
+    if (this.suppressed()) return { play: false, notify: false, reason: 'safe-mode' };
+    const decision = this.policy.considerAnomaly(anomalyEvent, prefs, this.local(), context);
+    if (decision.play) {
+      void this.player.play(decision.soundChoice === 'default' ? 'preview' : decision.soundChoice, decision.volume).catch(error => {
+        decision.playError = error.message;
+      });
+    }
+    if (decision.notify) {
+      try {
+        decision.notificationStatus = this.notifier.show(decision.title, decision.body) || { supported: null, requested: true, delivery: 'unknown' };
       } catch (err) {
         decision.notifyError = err.message;
       }

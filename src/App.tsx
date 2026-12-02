@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AppearanceHistory } from '../core/appearance-history.cjs';
 import {
   Activity,
+  BarChart3,
+  Coins,
   Check,
   ChevronRight,
   Download,
@@ -22,6 +24,8 @@ import { ThemeCard } from './components/ThemeCard';
 import { Preview } from './components/Preview';
 import { AppearancePanel } from './components/AppearancePanel';
 import { RealtimePanel } from './components/RealtimePanel';
+import { UsageInsightsPanel } from './components/UsageInsightsPanel';
+import { UsageAnalyticsPanel } from './components/UsageAnalyticsPanel';
 import { HistoryPanel } from './components/HistoryPanel';
 import { ThemeLibraryPanel } from './components/ThemeLibrary';
 import { AutomationSettings } from './components/AutomationSettings';
@@ -55,7 +59,7 @@ const stateNames: Record<ConnectionStatus['state'], string> = {
 };
 
 type Filter = 'all' | 'dark' | 'light' | 'glass';
-type PageTab = 'studio' | 'realtime' | 'history' | 'connection' | 'round5' | 'round6';
+type PageTab = 'studio' | 'realtime' | 'usage' | 'analytics' | 'history' | 'connection' | 'round5' | 'round6';
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
@@ -67,6 +71,7 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [page, setPage] = useState<PageTab>('studio');
+  const [analyticsTab, setAnalyticsTab] = useState<'dashboard' | 'heatmap' | 'models'>('dashboard');
   const [appliedSettings, setAppliedSettings] = useState('');
 
   // 多窗口与遥测状态
@@ -648,6 +653,16 @@ export default function App() {
             {page === 'realtime' && <ChevronRight size={14} />}
           </button>
 
+          <button className={page === 'usage' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('usage')}>
+            <Coins size={18} />Token 与费用
+            {page === 'usage' && <ChevronRight size={14} />}
+          </button>
+
+          <button className={page === 'analytics' ? 'nav-item active' : 'nav-item'} onClick={() => setPage('analytics')}>
+            <BarChart3 size={18} />统计分析看板
+            {page === 'analytics' && <ChevronRight size={14} />}
+          </button>
+
           <button
             className={page === 'history' ? 'nav-item active' : 'nav-item'}
             onClick={() => setPage('history')}
@@ -694,6 +709,8 @@ export default function App() {
             <strong>
               {page === 'studio' && '主题与外观'}
               {page === 'realtime' && '实时任务状态'}
+              {page === 'usage' && 'Token 与费用'}
+              {page === 'analytics' && '统计分析看板'}
               {page === 'history' && '本地历史与趋势'}
               {page === 'connection' && '连接与兼容'}
               {page === 'round5' && '阅读、诊断与精选'}
@@ -713,6 +730,8 @@ export default function App() {
               <h1>
                 {page === 'studio' && '让工作空间，有你的风格。'}
                 {page === 'realtime' && '实时状态与 Token 监控。'}
+                {page === 'usage' && '每一份用量，都心中有数。'}
+                {page === 'analytics' && '用量看板、热力图与模型表现。'}
                 {page === 'history' && '本地任务统计与使用趋势。'}
                 {page === 'connection' && '与 Antigravity 连接。'}
                 {page === 'round5' && '阅读保护、真实对比和离线精选。'}
@@ -721,6 +740,8 @@ export default function App() {
               <p>
                 {page === 'studio' && '一套主题，一点灵感。打造让你想要停留的地方。'}
                 {page === 'realtime' && '观察当前任务运行阶段、延迟、Token 速度与用量结构。'}
+                {page === 'usage' && 'Token 结构、缓存效率、速率趋势与 API 等效成本，在同一处查看。'}
+                {page === 'analytics' && '按 Asia/Taipei 观察日/周/月用量、分时热力图与异常提醒，以及真实历史模型表现对比。'}
                 {page === 'history' && '按日期、模型、项目查看历史统计，支持筛选、导出与清理。'}
                 {page === 'connection' && '检查客户端状态，管理多窗口换肤与自动恢复设置。'}
                 {page === 'round5' && '对比、构图和精选都经过本机主进程。远程主题源没有配置。'}
@@ -728,7 +749,7 @@ export default function App() {
               </p>
             </div>
 
-            <div className="header-actions">
+            {page !== 'usage' && page !== 'analytics' && <div className="header-actions">
               {isDesktop && (
                 <button
                   className="secondary-button"
@@ -776,7 +797,7 @@ export default function App() {
               >
                 <Download size={15} />导出
               </button>
-            </div>
+            </div>}
           </div>
 
           {round4?.round6?.safeStatus?.needsStartupChoice && (
@@ -1040,6 +1061,8 @@ export default function App() {
 
           {page === 'realtime' && (
             <RealtimePanel
+              onOpenUsage={() => setPage('usage')}
+              onOpenAnalytics={() => { setAnalyticsTab('dashboard'); setPage('analytics'); }}
               telemetry={telemetry}
               targets={targets}
               selectedTargetId={selectedTargetId}
@@ -1058,6 +1081,23 @@ export default function App() {
               }}
             />
           )}
+
+          <div hidden={page !== 'usage'}>
+            <UsageInsightsPanel
+              telemetry={telemetry}
+              onOpenAnalytics={tab => { setAnalyticsTab(tab); setPage('analytics'); }}
+            />
+          </div>
+
+          {page === 'analytics' && (
+            <UsageAnalyticsPanel
+              initialTab={analyticsTab}
+              onOpenHistory={() => setPage('history')}
+              onOpenConnection={() => setPage('connection')}
+              onOpenCalculator={() => setPage('usage')}
+            />
+          )}
+
 
           {page === 'history' && (
             <HistoryPanel onNotice={setNotice} />
@@ -1238,7 +1278,7 @@ export default function App() {
           )}
         </main>
 
-        <footer className="action-bar">
+        {page !== 'usage' && page !== 'analytics' && <footer className="action-bar">
           <div className="current-theme">
             <div className="current-swatch" style={{ background: theme.gradient }}>
               <Sparkles size={18} style={{ color: theme.accent }} />
@@ -1313,7 +1353,7 @@ export default function App() {
               {status.session ? '更新主题' : '应用到 Antigravity'}
             </button>
           </div>
-        </footer>
+        </footer>}
       </div>
 
       <input

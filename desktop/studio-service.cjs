@@ -245,7 +245,7 @@ class StudioService {
       },
       shortcuts: this.shortcuts.status(this.preferences?.shortcuts),
       shortcutNotice: this.shortcutNotice,
-      notifications: this.notifications.capability(this.preferences?.notifications, this.externalSound),
+      notifications: this.notifications.capability(this.preferences?.notifications, this.externalSound, this.telemetry?.getNotificationCapabilities?.() || null),
       diagnostics: this.library.diagnostics,
       round5: this.round5?.summary?.(targetId) || null,
       round6: {
@@ -878,6 +878,19 @@ class StudioService {
     if (provenance === 'fixture') return;
     if (state.metrics?.connectionStatus === 'detached' || state.taskState.isStale) {
       this.notifications.handle({ type: 'disconnected', taskId: taskId || 'disconnected' }, this.preferences.notifications);
+      if (this.lastPhase && ['running', 'generating', 'tool_running', 'queued'].includes(this.lastPhase) && this.lastTask && this.preferences?.notifications?.onInterrupted === true) {
+        const interruptedTask = this.lastTask;
+        this.lastPhase = 'unknown';
+        this.notifications.handle({
+          type: 'interrupted',
+          taskId: interruptedTask,
+          runId: interruptedTask,
+          sourceId: 'antigravity-host-connection',
+          transitionId: `detached-while-running-${interruptedTask}`,
+          provenance: 'real',
+          confidence: 'verified'
+        }, this.preferences.notifications, context);
+      }
       return;
     }
     const transitionIdentity=`${state.taskState.runId || taskId}|${state.taskState.transitionId || phase}`;
@@ -887,9 +900,25 @@ class StudioService {
     this.lastPhase = phase;
     this.lastTask = taskId;
     if (!taskId || (!previous && !state.taskState.transitionId)) return;
+    const confidence = state.taskState.confidence === 'verified' ? 'verified' : 'unknown';
+    const sourceId = state.taskState.sourceId || 'antigravity-transcript';
     if (phase === 'failed') {
-      this.notifications.handle({ type: 'failed', taskId, runId:state.taskState.runId || taskId, sourceId:'antigravity-transcript', transitionId:state.taskState.transitionId || 'failed', provenance: 'real', confidence:state.taskState.confidence==='verified'?'verified':'unknown' }, this.preferences.notifications, context);
+      this.notifications.handle({ type: 'failed', taskId, runId:state.taskState.runId || taskId, sourceId, transitionId:state.taskState.transitionId || 'failed', provenance: 'real', confidence }, this.preferences.notifications, context);
+    } else if (phase === 'cancelled') {
+      this.notifications.handle({ type: 'cancelled', taskId, runId:state.taskState.runId || taskId, sourceId, transitionId:state.taskState.transitionId || 'cancelled', provenance: 'real', confidence }, this.preferences.notifications, context);
+    } else if (phase === 'waiting_user') {
+      this.notifications.handle({ type: 'waiting_user', taskId, runId:state.taskState.runId || taskId, sourceId, transitionId:state.taskState.transitionId || 'waiting_user', provenance: 'real', confidence }, this.preferences.notifications, context);
+    } else if (phase === 'completed') {
+      this.notifications.handle({ type: 'completed', taskId, runId:state.taskState.runId || taskId, sourceId, sourceCapabilities: state.taskState.sourceCapabilities || null, transitionId:state.taskState.transitionId || 'completed', provenance: 'real', confidence }, this.preferences.notifications, context);
     }
+  }
+
+  observeUsageAnomaly(anomaly) {
+    if (!anomaly || anomaly.provenance === 'fixture' || anomaly.shouldNotifySystem === false) {
+      return { play: false, notify: false, reason: 'simulated' };
+    }
+    const context = { isForeground: this.round5?.getTargetState(this.selectedTargetId, false)?.isForeground === true };
+    return this.notifications.handleAnomaly(anomaly, this.preferences?.notifications, context);
   }
 
   async openMini() {

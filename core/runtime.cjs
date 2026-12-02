@@ -7,6 +7,7 @@ const VARIABLES = ['--background', '--foreground', '--sidebar', '--card'];
 function probeExpression() {
   return `(() => { const style = document.getElementById(${JSON.stringify(STYLE_ID)}); const computed = getComputedStyle(document.documentElement); return {
     title: document.title,
+    visibilityState: document.visibilityState,
     selectors: Object.fromEntries(${JSON.stringify(SELECTORS)}.map(s => [s, !!document.querySelector(s)])),
     regions: Object.fromEntries(${JSON.stringify(REGION_SELECTORS)}.map(s => [s, !!document.querySelector(s)])),
     variables: Object.fromEntries(${JSON.stringify(VARIABLES)}.map(s => [s, !!computed.getPropertyValue(s).trim()])),

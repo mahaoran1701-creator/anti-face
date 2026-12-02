@@ -333,10 +333,15 @@ export function HistoryPanel({
             )}
           </div>
           <div style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--line)', borderRadius: '10px', padding: '14px' }}>
-            <div style={{ fontSize: '11px', color: 'var(--muted)' }}>已知总输入 Token</div>
+            <div style={{ fontSize: '11px', color: 'var(--muted)' }}>已知非缓存输入 Token</div>
             <div style={{ fontSize: '20px', fontWeight: 600, marginTop: '4px' }}>
               {summary.knownTotalInput.toLocaleString()}
             </div>
+          </div>
+          <div style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--line)', borderRadius: '10px', padding: '14px' }}>
+            <div style={{ fontSize: '11px', color: 'var(--muted)' }}>已知缓存输入 Token</div>
+            <div style={{ fontSize: '20px', fontWeight: 600, marginTop: '4px' }}>{summary.knownTotalCached.toLocaleString()}</div>
+            <div style={{ fontSize: '10px', color: 'var(--muted)', marginTop: '4px' }}>缺失缓存计数的记录未纳入此项</div>
           </div>
           <div style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--line)', borderRadius: '10px', padding: '14px' }}>
             <div style={{ fontSize: '11px', color: 'var(--muted)' }}>任务平均已知输出</div>
@@ -358,7 +363,7 @@ export function HistoryPanel({
         {summary.missingAttemptsCount > 0 && `（${summary.missingAttemptsCount} 条记录的重试情况未知）`}
       </p>}
       {/* 历史表格 */}
-      <div style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--line)', borderRadius: '12px', overflow: 'hidden' }}>
+      <div style={{ background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--line)', borderRadius: '12px', overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--line)', background: 'rgba(255, 255, 255, 0.02)', color: 'var(--muted)', fontSize: '12px' }}>
@@ -367,7 +372,10 @@ export function HistoryPanel({
               <th style={{ padding: '12px 16px' }}>项目</th>
               <th style={{ padding: '12px 16px' }}>状态</th>
               <th style={{ padding: '12px 16px' }}>耗时</th>
-              <th style={{ padding: '12px 16px' }}>输入 Token</th>
+              <th style={{ padding: '12px 16px' }}>非缓存输入</th>
+              <th style={{ padding: '12px 16px' }}>缓存输入</th>
+              <th style={{ padding: '12px 16px' }}>推理 Token（含于输出）</th>
+              <th style={{ padding: '12px 16px' }}>平均 tok/s</th>
               <th style={{ padding: '12px 16px' }}>输出 Token</th>
               <th style={{ padding: '12px 16px' }}>总 Token</th>
             </tr>
@@ -397,6 +405,9 @@ export function HistoryPanel({
                 <td style={{ padding: '12px 16px' }}>
                   {r.inputTokens != null ? r.inputTokens.toLocaleString() : '—'}
                 </td>
+                <td style={{ padding: '12px 16px' }}>{r.cachedInputTokens != null ? r.cachedInputTokens.toLocaleString() : '—'}</td>
+                <td style={{ padding: '12px 16px' }}>{r.reasoningTokens != null ? r.reasoningTokens.toLocaleString() : '—'}</td>
+                <td style={{ padding: '12px 16px' }}>{r.averageSpeedToks != null ? r.averageSpeedToks.toLocaleString() : '—'}</td>
                 <td style={{ padding: '12px 16px', color: 'var(--accent)' }}>
                   {r.outputTokens != null ? r.outputTokens.toLocaleString() : '—'}
                 </td>

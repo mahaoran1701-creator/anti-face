@@ -1,0 +1,96 @@
+{
+  "checkedAt": "2026-11-16",
+  "note": "官方模型上下文上限快照（仅在宿主未提供元数据且模型精确匹配时作为参考；未知模型不猜测容量）。",
+  "models": [
+    {
+      "id": "gemini-4-argon",
+      "aliases": ["Gemini 4 Argon", "Gemini 4 Argon (High)", "Gemini 4 Argon (Low)"],
+      "contextLimit": 1048576,
+      "maxOutput": 65536,
+      "unifiedBudget": true,
+      "source": "https://ai.google.dev/gemini-api/docs/models",
+      "note": "Google Gemini API 官方文档：1,048,576 Token 共享上下文窗口，标准默认输出上限 65,536。"
+    },
+    {
+      "id": "gemini-4-carbon",
+      "aliases": ["Gemini 4 Carbon", "Gemini 4 Carbon (High)", "Gemini 4 Carbon (Low)"],
+      "contextLimit": 1048576,
+      "maxOutput": 65536,
+      "unifiedBudget": true,
+      "source": "https://ai.google.dev/gemini-api/docs/models",
+      "note": "Google Gemini API 官方文档：1,048,576 Token 共享上下文窗口，标准默认输出上限 65,536。"
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "aliases": ["Gemini 4 Hydrogen", "Gemini 4 Hydrogen (High)", "Gemini 4 Hydrogen (Low)"],
+      "contextLimit": 1048576,
+      "maxOutput": 65536,
+      "unifiedBudget": true,
+      "source": "https://ai.google.dev/gemini-api/docs/models",
+      "note": "Google Gemini API 官方文档：1,048,576 Token 共享上下文窗口，标准默认输出上限 65,536。"
+    },
+    {
+      "id": "gemini-3-8-flash",
+      "aliases": ["Gemini 3.8 Flash", "Gemini 3.8 Flash (High)", "Gemini 3.8 Flash (Low)"],
+      "contextLimit": 1048576,
+      "maxOutput": 65536,
+      "unifiedBudget": false,
+      "source": "https://ai.google.dev/gemini-api/docs/models",
+      "note": "Google Gemini API 官方文档：1,048,576 输入上下文窗口，65,536 最大输出。"
+    },
+    {
+      "id": "gemini-3-7-flash",
+      "aliases": ["Gemini 3.7 Flash", "Gemini 3.7 Flash (High)", "Gemini 3.7 Flash (Low)"],
+      "contextLimit": 1048576,
+      "maxOutput": 65536,
+      "unifiedBudget": false,
+      "source": "https://ai.google.dev/gemini-api/docs/models",
+      "note": "Google Gemini API 官方文档：1,048,576 输入上下文窗口，65,536 最大输出。"
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "aliases": ["Claude Sonnet 4.6", "Claude Sonnet 4.6 (Thinking)"],
+      "contextLimit": 1000000,
+      "maxOutput": 128000,
+      "unifiedBudget": false,
+      "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "note": "Anthropic 官方文档：1,000,000 上下文窗口，128,000 最大输出。"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "aliases": ["Claude Opus 4.6", "Claude Opus 4.6 (Thinking)"],
+      "contextLimit": 1000000,
+      "maxOutput": 128000,
+      "unifiedBudget": false,
+      "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "note": "Anthropic 官方文档：1,000,000 上下文窗口，128,000 最大输出。"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "aliases": ["Claude Sonnet 5.5", "Claude Sonnet 5.5 (Thinking)"],
+      "contextLimit": 1000000,
+      "maxOutput": 128000,
+      "unifiedBudget": false,
+      "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "note": "Anthropic 官方文档：1,000,000 上下文窗口，128,000 最大输出。"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "aliases": ["Claude Opus 5.5", "Claude Opus 5.5 (Thinking)"],
+      "contextLimit": 1000000,
+      "maxOutput": 128000,
+      "unifiedBudget": false,
+      "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "note": "Anthropic 官方文档：1,000,000 上下文窗口，128,000 最大输出。"
+    },
+    {
+      "id": "claude-fable-5-2",
+      "aliases": ["Claude Fable 5.2", "Claude Fable 5.2 (Thinking)"],
+      "contextLimit": 1000000,
+      "maxOutput": 128000,
+      "unifiedBudget": false,
+      "source": "https://platform.claude.com/docs/en/about-claude/models/overview",
+      "note": "Anthropic 官方文档：1,000,000 上下文窗口，128,000 最大输出。"
+    }
+  ]
+}

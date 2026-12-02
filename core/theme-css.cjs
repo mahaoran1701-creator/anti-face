@@ -114,6 +114,12 @@ function buildDocumentCSS(document, options = {}) {
 ${vars.map(item => `${item} !important;`).join('\n')}
 --af-panel:${colors.panel}; --af-foreground:${colors.foreground}; color-scheme:${colors.mode} !important; }
 html body { background:${base.gradient} !important; color:${colors.foreground} !important; }
+/* Host transitions can retain pre-theme colors/radii, especially when the
+   window is backgrounded. Settle only surfaces whose styles we own; removing
+   this stylesheet restores the host transition rules as well. */
+html body, ${Object.values(REGION_MAP.regions).flatMap(spec => spec.required).join(', ')} {
+  transition-property:none !important;
+}
 ${layer}
 ${mask}
 #root, [data-testid="title-menu-bar"] { position:relative; z-index:1; }

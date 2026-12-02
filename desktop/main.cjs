@@ -6,6 +6,8 @@ const { inspectHost } = require('./host.cjs');
 const { SettingsStore } = require('./settings.cjs');
 const { ThemeService } = require('./theme-service.cjs');
 const { HistoryStorage } = require('./history-storage.cjs');
+const { UsageLedger } = require('./usage-ledger.cjs');
+const { UsageAnalyticsService } = require('./usage-service.cjs');
 const { TelemetryManager } = require('./telemetry-sources.cjs');
 const { StudioService } = require('./studio-service.cjs');
 const { MiniWindowController } = require('./mini-window.cjs');
@@ -14,7 +16,7 @@ const { decodeImage } = require('../core/image-decode.cjs');
 const { copyThemeParts } = require('../core/theme-copy-parts.cjs');
 const { authorize } = require('../core/ipc-policy.cjs');
 
-let window, service, historyStorage, telemetryManager, studio, monitor, closing = false;
+let window, service, historyStorage, usageLedger, usageAnalytics, telemetryManager, studio, monitor, closing = false;
 const devURL = !app.isPackaged ? process.env.ANTI_FACE_DEV_URL : null;
 const entry = pathToFileURL(path.join(__dirname, '../dist/index.html')).href;
 if (process.env.ANTI_FACE_TEST_USER_DATA) {app.setPath('userData', process.env.ANTI_FACE_TEST_USER_DATA);app.setPath('sessionData',process.env.ANTI_FACE_TEST_USER_DATA);}
@@ -110,12 +112,28 @@ else {
       retentionDays: [7, 30, 90].includes(historyPref?.retentionDays) ? historyPref.retentionDays : 30
     });
     await historyStorage.init();
+    usageLedger = new UsageLedger(path.join(app.getPath('userData'), 'history'), {
+      enabled: historyPref?.enabled === true,
+      retentionDays: [7, 30, 90].includes(historyPref?.retentionDays) ? historyPref.retentionDays : 30
+    });
+    await usageLedger.init();
     telemetryManager = new TelemetryManager({
       themeService: service,
       historyStorage,
+      usageLedger,
+      onAnomalyDetected: anomaly => studio?.observeUsageAnomaly(anomaly),
       // Test profiles must not import the real host's transcripts into fixture history.
       appDataDir: process.env.ANTI_FACE_TEST_USER_DATA
         ? path.join(app.getPath('userData'), 'telemetry-fixture') : undefined
+    });
+    usageAnalytics = new UsageAnalyticsService({
+      historyStorage,
+      usageLedger,
+      telemetryManager,
+      getNotificationContext: () => ({
+        prefs: studio?.preferences?.notifications || null,
+        safeMode: !!studio?.safeMode
+      })
     });
     telemetryManager.start(2000);
     const { documentFromLegacy } = require('../core/theme-schema.cjs');
@@ -179,7 +197,14 @@ else {
     };
     for(const event of ['move','resize']) window.on(event,()=>studio.display.onDisplaysChanged());
     window.once('ready-to-show', () => { if (!process.env.ANTI_FACE_TEST_USER_DATA) window.show(); });
-    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    const pricingSources = new Set([
+      ...require('../shared/api-pricing.json').presets.map(preset => preset.source),
+      ...require('../shared/model-context-limits.json').models.map(m => m.source)
+    ].filter(Boolean));
+    window.webContents.setWindowOpenHandler(({ url }) => {
+      if (pricingSources.has(url)) void require('electron').shell.openExternal(url).catch(error => console.error('Pricing source:', error.message));
+      return { action: 'deny' };
+    });
     window.webContents.on('will-navigate', event => event.preventDefault());
     window.on('close', event => {
       const decision = studio?.decideClose() || 'quit';
@@ -203,6 +228,8 @@ else {
       if (saved.history) {
         historyStorage.setEnabled(saved.history.enabled === true);
         historyStorage.setRetentionDays(saved.history.retentionDays);
+        usageLedger?.setEnabled(saved.history.enabled === true);
+        usageLedger?.setRetentionDays(saved.history.retentionDays);
       }
       return saved;
     });
@@ -250,6 +277,8 @@ else {
         };
         historyStorage.setEnabled(history.enabled);
         historyStorage.setRetentionDays(history.retentionDays);
+        usageLedger?.setEnabled(history.enabled);
+        usageLedger?.setRetentionDays(history.retentionDays);
         return { ...current, history };
       });
       return saved.history;
@@ -268,7 +297,15 @@ else {
       await fs.writeFile(result.filePath, content, 'utf8');
       return result.filePath;
     });
-    handle('history:cleanup', scope => historyStorage.cleanupRecords(scope));
+    handle('history:cleanup', async scope => {
+      const res = await historyStorage.cleanupRecords(scope);
+      if (usageLedger) await usageLedger.cleanupRecords(scope);
+      return res;
+    });
+    handle('usage:dashboard', options => usageAnalytics.getDashboard(options || {}));
+    handle('usage:heatmap', options => usageAnalytics.getHeatmap(options || {}));
+    handle('usage:anomalies', () => usageAnalytics.getAnomalies());
+    handle('usage:modelComparison', options => usageAnalytics.getModelComparison(options || {}));
     handle('app:version', () => app.getVersion());
     handle('studio:state', () => studio.snapshot());
     handle('editor:session', value=>studio.updateEditorSession(value));
@@ -436,7 +473,7 @@ else {
     handle('mini:close', () => studio.mini?.close());
     handle('mini:status', () => ({ open: !!studio.mini?.open }));
     handle('notify:preview', value => studio.notifications.preview(value?.name || 'preview', value?.volume));
-    handle('notify:capability', () => studio.notifications.capability(studio.preferences.notifications, studio.externalSound));
+    handle('notify:capability', () => studio.notifications.capability(studio.preferences.notifications, studio.externalSound, telemetryManager?.getNotificationCapabilities?.() || null));
     handle('notify:set', value => studio.setPreferences({ ...studio.preferences, notifications: value }));
     handle('mini:snapshot', () => telemetryManager.getState());
     handle('mini:open-main', () => { window.show(); window.focus(); return true; });
@@ -588,6 +625,7 @@ else {
         if (studio) await studio.stop().catch(error => console.error('Studio stop:', error.message));
         await service.dispose();
         if (historyStorage) await historyStorage.flush();
+        if (usageLedger) await usageLedger.waitForWrites();
       })(),
       deadline
     ]).finally(() => app.quit());

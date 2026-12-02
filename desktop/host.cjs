@@ -64,4 +64,29 @@ async function discoverEndpoint(host) {
   if (new URL(version.webSocketDebuggerUrl).pathname !== lines[1]) throw new Error('Antigravity 已重启，请重新检测');
   return { port };
 }
-module.exports = { inspectHost, discoverEndpoint };
+async function restoreHostWindow(host, title = '') {
+  if (process.platform !== 'win32' || !process.env.LOCALAPPDATA || !host?.path) return false;
+  const expected = path.join(process.env.LOCALAPPDATA, 'Programs', 'antigravity', 'Antigravity.exe');
+  if (host.path.toLowerCase() !== expected.toLowerCase()) return false;
+  // Restore a minimized host only for an explicit apply operation. Never touch
+  // running requests, reload the host, or alter unrelated application windows.
+  const result = await powershell(`
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class AntiFaceRestoreHost { [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int n); }'
+    $windows = @(Get-Process -Name Antigravity -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:ANTI_FACE_HOST_EXE -and $_.MainWindowHandle -ne 0 })
+    $chosen = @($windows | Where-Object { $_.MainWindowTitle -eq $env:ANTI_FACE_HOST_TITLE })
+    if ($chosen.Count -eq 0 -and $windows.Count -eq 1) { $chosen = $windows }
+    $restored = $false
+    foreach ($window in $chosen) {
+      $handle = $window.MainWindowHandle
+      if ([AntiFaceRestoreHost]::IsIconic($handle)) {
+        [AntiFaceRestoreHost]::ShowWindowAsync($handle, 9) | Out-Null
+        for ($attempt=0; $attempt -lt 40 -and [AntiFaceRestoreHost]::IsIconic($handle); $attempt++) { Start-Sleep -Milliseconds 50 }
+        if ([AntiFaceRestoreHost]::IsIconic($handle)) { throw 'Host window did not restore' }
+        $restored = $true
+      }
+    }
+    $restored
+  `, { ANTI_FACE_HOST_EXE: expected, ANTI_FACE_HOST_TITLE: title });
+  return result.toLowerCase() === 'true';
+}
+module.exports = { inspectHost, discoverEndpoint, restoreHostWindow };

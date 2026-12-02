@@ -37,7 +37,7 @@ function regionDescriptors(resolved) {
     list.push({
       id,
       label: spec.label,
-      selector: spec.required[0],
+      selector: id === 'chat' ? spec.required.join(', ') : spec.required[0],
       selectors: [...spec.required],
       opacity: region.opacity,
       blur: region.blur,

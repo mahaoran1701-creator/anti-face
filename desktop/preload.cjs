@@ -30,6 +30,12 @@ contextBridge.exposeInMainWorld('antiFace', {
   exportHistory: options => ipcRenderer.invoke('history:export', options),
   cleanupHistory: scope => ipcRenderer.invoke('history:cleanup', scope),
 
+  // 用量看板、热力图、异常提醒与模型表现对比
+  getUsageDashboard: options => ipcRenderer.invoke('usage:dashboard', options),
+  getUsageHeatmap: options => ipcRenderer.invoke('usage:heatmap', options),
+  getUsageAnomalies: options => ipcRenderer.invoke('usage:anomalies', options),
+  getModelComparison: options => ipcRenderer.invoke('usage:modelComparison', options),
+
   version: () => ipcRenderer.invoke('app:version'),
   studioState: () => ipcRenderer.invoke('studio:state'),
   updateEditorSession: value => ipcRenderer.invoke('editor:session',value),

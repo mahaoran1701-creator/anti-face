@@ -34,7 +34,9 @@ class CDP {
   send(method, params = {}) {
     return new Promise((resolve, reject) => {
       const id = ++this.next;
-      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('Antigravity 响应超时')); }, 5000);
+      // A full host style/layout update can exceed five seconds on Windows.
+      // Keep requests bounded and below the temporary theme's 35s lease.
+      const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('Antigravity 响应超时')); }, 15000);
       this.pending.set(id, { resolve, reject, timer });
       try { this.socket.send(JSON.stringify({ id, method, params })); }
       catch (error) { clearTimeout(timer); this.pending.delete(id); reject(error); }

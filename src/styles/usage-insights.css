@@ -1,0 +1,34 @@
+.usage-insights { display:grid; gap:18px; padding:24px; border:1px solid var(--line); border-radius:16px; background:linear-gradient(135deg,#c5dba808,transparent 55%),#141b17; min-width:0; }
+.usage-heading,.usage-toolbar,.usage-section-title,.usage-planning-results { display:flex; flex-wrap:wrap; align-items:center; gap:12px; justify-content:space-between; }
+.usage-heading h3 { display:flex; align-items:center; gap:9px; margin:6px 0; font-size:20px; }
+.usage-heading p,.usage-note { color:var(--muted); font-size:12px; line-height:1.8; margin:0; overflow-wrap:anywhere; }
+.usage-eyebrow { color:var(--accent); font-size:10px; letter-spacing:2px; }
+.usage-heading button { display:flex; align-items:center; gap:8px; }
+.usage-segments { display:flex; gap:4px; padding:4px; border:1px solid var(--line); border-radius:9px; }
+.usage-segments button { background:transparent; border:0; padding:7px 12px; border-radius:6px; font-size:12px; }
+.usage-segments button[aria-pressed=true] { background:#c5dba822; color:var(--accent); }
+.usage-badge { border:1px solid var(--line); border-radius:20px; padding:5px 12px; color:var(--muted); font-size:11px; }
+.usage-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:14px; }
+.usage-field { display:flex; flex-direction:column; gap:8px; color:var(--muted); font-size:12px; min-width:0; }
+.usage-field input,.usage-field select { background:#101511; color:#e6ebe3; padding:10px 12px; border:1px solid #ffffff20; border-radius:8px; min-width:0; width:100%; font-variant-numeric:tabular-nums; }
+.usage-preset { grid-column:1 / -1; }
+.usage-manual { padding:16px; border:1px dashed #c5dba833; border-radius:10px; }
+.usage-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+.usage-metric { display:flex; flex-direction:column; gap:9px; padding:16px; background:#ffffff03; border:1px solid var(--line); border-radius:10px; min-width:0; }
+.usage-metric>span { color:var(--muted); font-size:11px; }
+.usage-metric strong { font-size:23px; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.usage-metric small { font-size:11px; color:var(--muted); line-height:1.6; }
+.usage-costs .usage-metric:first-child { background:#c5dba80b; border-color:#c5dba82b; color:var(--accent); }
+.usage-section-title { justify-content:flex-start; padding-top:12px; border-top:1px solid var(--line); }
+.usage-section-title h4 { margin:0; font-size:14px; }.usage-section-title>span { margin-left:auto; color:var(--muted); font-size:11px; }
+.usage-note a { color:var(--accent); text-decoration:underline; }.usage-warning { color:#e5c07b; font-size:12px; line-height:1.7; margin:0; }
+.usage-breakdown { display:grid; gap:12px; }.usage-breakdown>div { display:grid; grid-template-columns:minmax(100px,1fr) 2fr minmax(100px,1fr); gap:12px; padding-bottom:10px; border-bottom:1px solid var(--line); font-size:12px; }
+.usage-breakdown>div>span:nth-child(2) { color:var(--muted); }.usage-breakdown strong { text-align:right; font-variant-numeric:tabular-nums; }
+.usage-planning-results { font-size:12px; color:var(--muted); }.usage-planning-results strong { color:var(--accent); }.usage-budget { width:100%; height:8px; accent-color:#c5dba8; }
+.usage-table-scroll { overflow-x:auto; }.usage-table { width:100%; border-collapse:collapse; font-size:12px; text-align:left; white-space:nowrap; }
+.usage-table th { color:var(--muted); font-weight:400; }.usage-table th,.usage-table td { padding:11px 10px; border-bottom:1px solid var(--line); }.usage-table td:nth-child(n+2) { font-variant-numeric:tabular-nums; }
+.usage-chart { padding:12px 16px; border:1px solid var(--line); border-radius:10px; }.usage-chart svg { display:block; width:100%; height:150px; }.usage-chart>div { display:flex; justify-content:space-between; font-size:10px; color:var(--muted); padding-top:8px; }
+.usage-empty { text-align:center; padding:28px 18px; border:1px dashed var(--line); border-radius:10px; color:var(--muted); font-size:12px; line-height:1.8; margin:0; }
+.usage-text-button { display:flex; gap:6px; align-items:center; margin-left:auto; background:transparent; border:0; color:var(--muted); font-size:11px; }
+@media(max-width:760px) { .usage-insights {padding:16px;} .usage-breakdown>div {grid-template-columns:1fr 1fr;} .usage-breakdown>div>span:nth-child(2) {grid-column:1 / -1;grid-row:2;} .usage-metrics {grid-template-columns:repeat(2,minmax(0,1fr));} .usage-metric strong {font-size:19px;} }
+@media(max-width:440px) { .usage-metrics {grid-template-columns:1fr;} }

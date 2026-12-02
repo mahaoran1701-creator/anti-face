@@ -20,6 +20,7 @@ const ALLOWED_SELECTORS = new Set([
   '[data-testid="conversation-list-sidebar"]',
   '.bg-sidebar',
   '.h-screen.w-screen.bg-background',
+  '.h-screen.w-screen.bg-background, .agy-shell.bg-background',
   '.bg-card',
   '#root',
   CHAT_CONTENT_SELECTOR
@@ -295,7 +296,10 @@ function verifyExpression(plan, owner) {
     property: item.property || null
   }));
   const payload = JSON.stringify({ owner, checks: safeChecks });
-  return `(async () => {
+  // Computed-style checks are synchronous. Returning a Promise unnecessarily
+  // makes background Electron windows wait for their throttled task queue.
+  const needsImageDecode = safeChecks.some(check => check.kind === 'image-load');
+  return `(${needsImageDecode ? 'async ' : ''}() => {
     const plan = ${payload};
     const style = document.getElementById('anti-face-runtime-theme-v1');
     const normalizeColor = (value) => {
@@ -365,7 +369,7 @@ function verifyExpression(plan, owner) {
       if (item.kind === 'image-load') {
         const sample = read(item.selector, 'background-image');
         if (sample.state !== 'present') { checks.push({ id: item.id, state: sample.state, reason: sample.state }); continue; }
-        const probed = await probeImage(sample.actual);
+        const probed = ${needsImageDecode ? 'await ' : ''}probeImage(sample.actual);
         checks.push({ id: item.id, state: probed.state, actual: probed.actual || null, reason: probed.reason || null });
         continue;
       }

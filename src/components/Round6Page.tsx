@@ -48,7 +48,9 @@ export function Round6Page({ targets, selectedTargetId, onNotice }: Round6PagePr
   const [notifyRules, setNotifyRules] = useState<any>({
     onComplete: false,
     onFailed: true,
+    onInterrupted: false,
     onWaitingUser: false,
+    onUsageAnomaly: false,
     desktop: false,
     sound: false,
     volume: 0.4,
@@ -682,8 +684,8 @@ export function Round6Page({ targets, selectedTargetId, onNotice }: Round6PagePr
             <div className="mb-4 p-3 bg-[#1e2621] border border-[#314036] rounded-lg flex items-start gap-2.5 text-xs text-[#9bb0a2]">
               <AlertTriangle className="w-4 h-4 text-[#eab308] shrink-0 mt-0.5" />
               <div>
-                <strong className="text-[#e2e8e4]">真实性硬边界声明：</strong>
-                当前 Antigravity 日志源未暴露逐任务的可靠终态定界，不能把单个工具或规划步骤完成当成整任务完成。因此整任务自动完成提醒保持禁用；仅在明确标为 FAILED / ERROR 时触发失败提醒。
+                <strong className="text-[#e2e8e4]">真实性边界声明：</strong>
+                {notifyCapability?.complete || '仅在运行态完整归位或明确终态时触发提醒，绝不把单步 PLANNER_RESPONSE DONE 当成整个任务完成。'}
               </div>
             </div>
 
@@ -692,7 +694,24 @@ export function Round6Page({ targets, selectedTargetId, onNotice }: Round6PagePr
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={notifyRules.onFailed}
+                    disabled={notifyCapability && notifyCapability.supportsComplete === false}
+                    checked={notifyRules.onComplete === true}
+                    onChange={e => setNotifyRules({ ...notifyRules, onComplete: e.target.checked })}
+                  />
+                  <span>完成任务时提醒 (onComplete)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={notifyRules.onInterrupted === true}
+                    onChange={e => setNotifyRules({ ...notifyRules, onInterrupted: e.target.checked })}
+                  />
+                  <span>任务中断 / 取消时提醒 (onInterrupted)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={notifyRules.onFailed === true}
                     onChange={e => setNotifyRules({ ...notifyRules, onFailed: e.target.checked })}
                   />
                   <span>任务明确失败时提醒 (onFailed)</span>
@@ -700,10 +719,18 @@ export function Round6Page({ targets, selectedTargetId, onNotice }: Round6PagePr
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={notifyRules.onWaitingUser}
+                    checked={notifyRules.onWaitingUser === true}
                     onChange={e => setNotifyRules({ ...notifyRules, onWaitingUser: e.target.checked })}
                   />
-                  <span>需要用户输入时提醒 (onWaitingUser)</span>
+                  <span>需要用户操作时提醒 (onWaitingUser)</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={notifyRules.onUsageAnomaly === true}
+                    onChange={e => setNotifyRules({ ...notifyRules, onUsageAnomaly: e.target.checked })}
+                  />
+                  <span>异常消耗时提醒 (onUsageAnomaly)</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input

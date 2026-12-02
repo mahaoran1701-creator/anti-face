@@ -18,11 +18,23 @@ export function NotificationSettings({ capability, preferences, onChange, onPrev
       <h2>提醒与声音</h2>
       <p>{capability?.complete}</p>
       <p>{capability?.failed}</p>
+      {capability?.waiting && <p>{capability.waiting}</p>}
       {capability?.external && <p>{capability.external}</p>}
       <p>正式提醒默认关闭。预听不会当作任务完成。</p>
+      <label style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <input
+          type="checkbox"
+          disabled={capability && capability.supportsComplete === false}
+          checked={notifications.onComplete === true}
+          onChange={event => set({ onComplete: event.target.checked })}
+        />
+        完成任务时提醒{capability && capability.supportsComplete === false ? '（当前数据源不支持）' : ''}
+      </label>
       {([
-        ['onFailed', '失败时提醒'],
-        ['onWaitingUser', '等待用户时提醒'],
+        ['onInterrupted', '任务中断时提醒（取消、失败或运行中断连）'],
+        ['onFailed', '任务失败时提醒'],
+        ['onWaitingUser', '需要用户操作时提醒'],
+        ['onUsageAnomaly', '异常消耗时提醒（仅真实观测；遵循静音与冷却）'],
         ['desktop', '桌面通知'],
         ['sound', '播放声音'],
         ['quietEnabled', '启用静音时段']
@@ -32,7 +44,6 @@ export function NotificationSettings({ capability, preferences, onChange, onPrev
           {label}
         </label>
       ))}
-      <label className="slider-field">完成提醒保持关闭，因为当前日志不能可靠判断整个任务已完成。</label>
       <label className="slider-field">音量
         <input aria-label="提示音音量" type="range" min={0} max={100} value={Math.round((notifications.volume ?? 0.4) * 100)} onChange={event => set({ volume: Number(event.target.value) / 100 })} />
       </label>
